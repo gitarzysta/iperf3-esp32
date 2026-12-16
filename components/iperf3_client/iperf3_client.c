@@ -542,6 +542,7 @@ static esp_err_t run_timed(ctx_t *c, iperf3_result_t *r, cpu_snap_t *a, cpu_snap
     int64_t dur = (int64_t)c->o.duration_s * 1000000;
     int64_t iv_us = (int64_t)c->o.interval_ms * 1000;
     int64_t next_iv = iv_us;
+    int64_t iv_start = 0;           /* where the interval being measured began */
     esp_err_t err = ESP_OK;
 
     cpu_snapshot(c, me, a);
@@ -558,8 +559,11 @@ static esp_err_t run_timed(ctx_t *c, iperf3_result_t *r, cpu_snap_t *a, cpu_snap
         if (iv_us && el >= next_iv) {
             cpu_snap_t now;
             cpu_snapshot(c, me, &now);
-            report_intervals(c, (next_iv - iv_us) / 1e6, el / 1e6, &now);
-            next_iv += iv_us;
+            report_intervals(c, iv_start / 1e6, el / 1e6, &now);
+            iv_start = el;
+            while (next_iv <= el) {
+                next_iv += iv_us;   /* a late wake-up does not shorten the next one */
+            }
             continue;
         }
         mem_sample(&r->cost);
@@ -595,9 +599,9 @@ static esp_err_t run_timed(ctx_t *c, iperf3_result_t *r, cpu_snap_t *a, cpu_snap
     } else {
         c->stop = true;
     }
-    double el = (c->t_end - c->t_start) / 1e6;
-    if (iv_us && el > (next_iv - iv_us) / 1e6 + 0.05) {
-        report_intervals(c, (next_iv - iv_us) / 1e6, el, b);
+    int64_t el = c->t_end - c->t_start;
+    if (iv_us && el > iv_start + 50000) {
+        report_intervals(c, iv_start / 1e6, el / 1e6, b);
     }
     return err;
 }

@@ -57,8 +57,12 @@ while nothing is saved. `EXAMPLE_AUTORUN` runs `;`-separated commands once
 after the first IP address.
 
 The console is on USB-Serial-JTAG. `sdkconfig.defaults` raises the lwIP and
-Wi-Fi buffers for throughput (TCP window 65534, send buffer 32768: with 65534
-four forward streams exhausted internal RAM on the emulator).
+Wi-Fi buffers for throughput: TCP window 65534 and a 16384-byte send buffer,
+with Wi-Fi and lwIP buffers in internal RAM. Measured on an AMOLED-1.8 board:
+with a 32768-byte send buffer, `-P 4` forward left 2 KB of internal RAM free;
+with 16384 it leaves about 30 KB at the same rate. Putting the Wi-Fi and lwIP
+buffers in PSRAM (`CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP`) keeps about 100 KB
+more internal RAM free but cut `-P 4 -R` from 35 to 23-26 Mbit/s.
 
 ```
 cd examples/iperf3_console
