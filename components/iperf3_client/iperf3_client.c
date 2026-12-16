@@ -279,6 +279,9 @@ static void stream_task(void *arg)
                 s->bytes += n;
             }
             portEXIT_CRITICAL(&s->lock);
+            if (c->o.reverse && c->o.rx_wait_ms && n < s->buf_size) {
+                vTaskDelay(pdMS_TO_TICKS(c->o.rx_wait_ms));
+            }
         } else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
             continue;
         } else {

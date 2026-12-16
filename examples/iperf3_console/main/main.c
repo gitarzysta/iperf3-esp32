@@ -19,6 +19,7 @@
 #include "argtable3/argtable3.h"
 #include "iperf3_client.h"
 #include "settings.h"
+#include "slots.h"
 #include "wifi_setup.h"
 
 static const char *TAG = "example";
@@ -126,6 +127,7 @@ static struct {
     struct arg_int *buf;
     struct arg_lit *psram;
     struct arg_int *core;
+    struct arg_int *rxwait;
     struct arg_end *end;
 } s_args;
 
@@ -151,6 +153,7 @@ static int cmd_iperf3(int argc, char **argv)
     o.buf_size = s_args.buf->count ? s_args.buf->ival[0] : 0;
     o.buf_in_psram = s_args.psram->count > 0;
     o.stream_core = s_args.core->count ? s_args.core->ival[0] : -1;
+    o.rx_wait_ms = s_args.rxwait->count ? s_args.rxwait->ival[0] : 0;
     o.interval_cb = on_interval;
     if (o.parallel > IPERF3_MAX_STREAMS) {
         printf("at most %d streams\n", IPERF3_MAX_STREAMS);
@@ -186,6 +189,7 @@ static void register_cmd(void)
     s_args.buf = arg_int0("b", "buffer", "<bytes>", "local buffer per stream (16384)");
     s_args.psram = arg_lit0(NULL, "psram", "stream buffers in PSRAM");
     s_args.core = arg_int0(NULL, "core", "<0|1>", "pin stream tasks to a core");
+    s_args.rxwait = arg_int0(NULL, "rxwait", "<ms>", "receiving: pause after a short read (0)");
     s_args.end = arg_end(4);
     const esp_console_cmd_t cmd = {
         .command = "iperf3",
@@ -287,6 +291,7 @@ void app_main(void)
     esp_console_register_help_command();
     register_cmd();
     settings_register_cmds();
+    slots_register_cmds();
 
     if (strlen(CONFIG_EXAMPLE_AUTORUN)) {
         while (!wifi_setup_wait_ip(60000)) {

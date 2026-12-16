@@ -52,6 +52,9 @@ typedef struct {
     uint8_t  stream_prio;       /* stream task priority; 0 = 5 */
     int8_t   stream_core;       /* -1 = no affinity, else 0 or 1 */
     uint32_t connect_timeout_ms;/* 0 = 5000 */
+    uint8_t  rx_wait_ms;        /* receiving: after a read that took less than a full
+                                   buffer, wait this long before the next, so reads come
+                                   in fewer, larger batches; 0 = read again at once */
     iperf3_interval_cb_t interval_cb;
     void    *cb_ctx;
 } iperf3_opts_t;
