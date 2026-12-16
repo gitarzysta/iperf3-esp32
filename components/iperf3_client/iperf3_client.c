@@ -52,7 +52,7 @@ enum {
 
 #define COOKIE_LEN          37      /* 36 characters and a NUL */
 #define MAX_JSON_LEN        (16 * 1024)
-#define CTRL_TIMEOUT_MS     10000
+#define CTRL_TIMEOUT_MS     30000   /* a lossy long path can stall the control connection for seconds */
 #define IO_TIMEOUT_MS       200
 #define TICK_MS             100
 
@@ -404,6 +404,9 @@ static esp_err_t send_params(ctx_t *c)
     cJSON_AddNumberToObject(j, "len", c->o.block_len);
     cJSON_AddNumberToObject(j, "pacing_timer", 1000);
     cJSON_AddStringToObject(j, "client_version", "3.18");
+    if (c->o.congestion && c->o.congestion[0]) {
+        cJSON_AddStringToObject(j, "congestion", c->o.congestion);
+    }
     esp_err_t err = write_json(c, j);
     cJSON_Delete(j);
     return err;
@@ -675,7 +678,7 @@ esp_err_t iperf3_client_run(const char *host, const iperf3_opts_t *opts, iperf3_
     if (!c->o.buf_size) c->o.buf_size = 16 * 1024;
     if (!c->o.stream_stack) c->o.stream_stack = 3072;
     if (!c->o.stream_prio) c->o.stream_prio = 5;
-    if (!c->o.connect_timeout_ms) c->o.connect_timeout_ms = 5000;
+    if (!c->o.connect_timeout_ms) c->o.connect_timeout_ms = 10000;
     c->n = MIN(c->o.parallel, IPERF3_MAX_STREAMS);
     c->ctrl = -1;
     for (int i = 0; i < IPERF3_MAX_STREAMS; i++) {

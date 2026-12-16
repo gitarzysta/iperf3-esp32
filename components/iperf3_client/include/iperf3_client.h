@@ -51,7 +51,9 @@ typedef struct {
     uint32_t stream_stack;      /* stream task stack; 0 = 3072 */
     uint8_t  stream_prio;       /* stream task priority; 0 = 5 */
     int8_t   stream_core;       /* -1 = no affinity, else 0 or 1 */
-    uint32_t connect_timeout_ms;/* 0 = 5000 */
+    uint32_t connect_timeout_ms;/* 0 = 10000 */
+    const char *congestion;     /* TCP congestion algorithm asked of the server (iperf3 -C),
+                                   e.g. "bbr"; it applies where the server sends (-R); NULL = its default */
     uint8_t  rx_wait_ms;        /* receiving: after a read that took less than a full
                                    buffer, wait this long before the next, so reads come
                                    in fewer, larger batches; 0 = read again at once */

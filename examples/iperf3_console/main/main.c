@@ -128,6 +128,7 @@ static struct {
     struct arg_lit *psram;
     struct arg_int *core;
     struct arg_int *rxwait;
+    struct arg_str *congestion;
     struct arg_end *end;
 } s_args;
 
@@ -154,6 +155,7 @@ static int cmd_iperf3(int argc, char **argv)
     o.buf_in_psram = s_args.psram->count > 0;
     o.stream_core = s_args.core->count ? s_args.core->ival[0] : -1;
     o.rx_wait_ms = s_args.rxwait->count ? s_args.rxwait->ival[0] : 0;
+    o.congestion = s_args.congestion->count ? s_args.congestion->sval[0] : NULL;
     o.interval_cb = on_interval;
     if (o.parallel > IPERF3_MAX_STREAMS) {
         printf("at most %d streams\n", IPERF3_MAX_STREAMS);
@@ -190,6 +192,7 @@ static void register_cmd(void)
     s_args.psram = arg_lit0(NULL, "psram", "stream buffers in PSRAM");
     s_args.core = arg_int0(NULL, "core", "<0|1>", "pin stream tasks to a core");
     s_args.rxwait = arg_int0(NULL, "rxwait", "<ms>", "receiving: pause after a short read (0)");
+    s_args.congestion = arg_str0("C", "congestion", "<algo>", "congestion algorithm for the server's side, e.g. bbr");
     s_args.end = arg_end(4);
     const esp_console_cmd_t cmd = {
         .command = "iperf3",
