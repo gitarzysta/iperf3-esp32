@@ -1,0 +1,5 @@
+version: "0.1.0"
+description: iperf3 client (TCP, forward and reverse, parallel streams) for ESP-IDF
+license: MIT
+dependencies:
+  idf: ">=5.0"

@@ -1,0 +1,29 @@
+menu "iperf3 example"
+
+    config EXAMPLE_WIFI_SSID
+        string "Wi-Fi SSID (until one is saved with the wifi command)"
+        default "esp32sim"
+
+    config EXAMPLE_WIFI_PASSWORD
+        string "Wi-Fi password (until one is saved with the wifi command)"
+        default "esp32sim-pass"
+
+    config EXAMPLE_IPERF3_SERVER
+        string "Default iperf3 server"
+        default ""
+        help
+            Used when the iperf3 command gets no -c and no server was saved
+            with the `server` command.
+
+    config EXAMPLE_IPERF3_PORT
+        int "Default iperf3 server port"
+        default 5201
+
+    config EXAMPLE_AUTORUN
+        string "Command lines to run after Wi-Fi connects"
+        default ""
+        help
+            Console commands separated by ';', run once at boot after an IP
+            address is obtained, e.g. "iperf3 -c 192.168.1.10 -t 10 -R".
+
+endmenu
