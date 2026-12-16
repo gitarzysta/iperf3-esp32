@@ -57,6 +57,14 @@ enum {
 #define TICK_MS             100
 
 typedef struct {
+    bool     ok;
+    uint32_t total;
+    uint32_t idle[IPERF3_MAX_CORES];
+    uint32_t client, tcpip, wifi;
+    int      tcpip_core, wifi_core;
+} cpu_snap_t;
+
+typedef struct {
     int          fd;
     int          id;
     uint8_t     *buf;
@@ -81,6 +89,7 @@ typedef struct {
     SemaphoreHandle_t done;
     int64_t           t_start;
     int64_t           t_end;
+    cpu_snap_t        iv_snap;      /* CPU state at the start of the interval */
 } ctx_t;
 
 static volatile bool s_stop_req;
@@ -293,13 +302,6 @@ static uint64_t stream_bytes(stream_t *s)
 
 /* ---- cost measurement ------------------------------------------------- */
 
-typedef struct {
-    bool     ok;
-    uint32_t total;
-    uint32_t idle[IPERF3_MAX_CORES];
-    uint32_t client, tcpip, wifi;
-    int      tcpip_core, wifi_core;
-} cpu_snap_t;
 
 static void cpu_snapshot(ctx_t *c, TaskHandle_t caller, cpu_snap_t *snap)
 {
@@ -496,9 +498,20 @@ out:
     return err;
 }
 
-static void report_intervals(ctx_t *c, double t0, double t1)
+/* Reports the interval that ends now; snap is the CPU state now, and
+ * becomes the start of the next interval. */
+static void report_intervals(ctx_t *c, double t0, double t1, const cpu_snap_t *snap)
 {
     iperf3_interval_t iv = { .start = t0, .end = t1 };
+    iperf3_cost_t cost = { 0 };
+    cpu_cost(&c->iv_snap, snap, &cost);
+    c->iv_snap = *snap;
+    iv.cpu_valid = cost.cpu_valid;
+    iv.cores = cost.cores;
+    for (int k = 0; k < IPERF3_MAX_CORES; k++) {
+        iv.core_busy_pct[k] = cost.core_busy_pct[k];
+    }
+    iv.client_pct = cost.client_pct;
     uint64_t sum = 0;
     for (int i = 0; i < c->n; i++) {
         uint64_t b = stream_bytes(&c->s[i]);
@@ -532,6 +545,7 @@ static esp_err_t run_timed(ctx_t *c, iperf3_result_t *r, cpu_snap_t *a, cpu_snap
     esp_err_t err = ESP_OK;
 
     cpu_snapshot(c, me, a);
+    c->iv_snap = *a;
     c->t_start = now_us();
     c->counting = true;
     c->go = true;
@@ -542,7 +556,9 @@ static esp_err_t run_timed(ctx_t *c, iperf3_result_t *r, cpu_snap_t *a, cpu_snap
             break;
         }
         if (iv_us && el >= next_iv) {
-            report_intervals(c, (next_iv - iv_us) / 1e6, el / 1e6);
+            cpu_snap_t now;
+            cpu_snapshot(c, me, &now);
+            report_intervals(c, (next_iv - iv_us) / 1e6, el / 1e6, &now);
             next_iv += iv_us;
             continue;
         }
@@ -581,7 +597,7 @@ static esp_err_t run_timed(ctx_t *c, iperf3_result_t *r, cpu_snap_t *a, cpu_snap
     }
     double el = (c->t_end - c->t_start) / 1e6;
     if (iv_us && el > (next_iv - iv_us) / 1e6 + 0.05) {
-        report_intervals(c, (next_iv - iv_us) / 1e6, el);
+        report_intervals(c, (next_iv - iv_us) / 1e6, el, b);
     }
     return err;
 }

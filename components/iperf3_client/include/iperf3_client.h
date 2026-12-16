@@ -29,6 +29,12 @@ typedef struct {
     double   end;
     uint64_t bytes;
     double   bits_per_second;
+    /* CPU over the same interval (the same on every line of it), as in
+     * iperf3_cost_t; cpu_valid is false without FreeRTOS run-time stats. */
+    bool     cpu_valid;
+    int      cores;
+    float    core_busy_pct[IPERF3_MAX_CORES];
+    float    client_pct;
 } iperf3_interval_t;
 
 typedef void (*iperf3_interval_cb_t)(const iperf3_interval_t *iv, void *ctx);

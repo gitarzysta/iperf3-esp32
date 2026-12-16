@@ -44,7 +44,9 @@ free(r);
 ```
 
 `iperf3_client_run()` blocks for the test (setup plus `duration_s`) and needs
-the network up. Set `interval_cb` for interval reports; `iperf3_client_stop()`
+the network up. Set `interval_cb` for interval reports (bytes and rate per
+stream and summed, with CPU busy per core and the client's share for the
+same interval); `iperf3_client_stop()`
 ends a running test early, still with the results exchange. One test runs at
 a time.
 

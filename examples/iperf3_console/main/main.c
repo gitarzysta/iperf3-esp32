@@ -49,13 +49,21 @@ static void fmt_bytes(char *out, size_t n, double b)
 
 static void on_interval(const iperf3_interval_t *iv, void *ctx)
 {
-    char b[24], r[24];
+    char b[24], r[24], cpu[48] = "";
     fmt_bytes(b, sizeof(b), iv->bytes);
     fmt_rate(r, sizeof(r), iv->bits_per_second);
+    if (iv->cpu_valid) {
+        /* busy per core, then the iperf3 tasks' share of one core */
+        int n = snprintf(cpu, sizeof(cpu), "  cpu");
+        for (int k = 0; k < iv->cores; k++) {
+            n += snprintf(cpu + n, sizeof(cpu) - n, "%s%3.0f%%", k ? "/" : " ", iv->core_busy_pct[k]);
+        }
+        snprintf(cpu + n, sizeof(cpu) - n, " iperf3 %.0f%%", iv->client_pct);
+    }
     if (iv->stream_index < 0) {
-        printf("[SUM] %6.2f-%-6.2f sec  %12s  %16s\n", iv->start, iv->end, b, r);
+        printf("[SUM] %6.2f-%-6.2f sec  %12s  %16s%s\n", iv->start, iv->end, b, r, cpu);
     } else {
-        printf("[%3d] %6.2f-%-6.2f sec  %12s  %16s\n", iv->stream_id, iv->start, iv->end, b, r);
+        printf("[%3d] %6.2f-%-6.2f sec  %12s  %16s%s\n", iv->stream_id, iv->start, iv->end, b, r, cpu);
     }
 }
 
