@@ -32,3 +32,11 @@ CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
 CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB=y
 CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y
 CONFIG_SPIRAM_SPEED_80M=y
+# Receiving under loss (measured on four boards, single stream -R): copy each frame out
+# of the Wi-Fi driver so lwIP's out-of-order queue never holds the driver's buffers,
+# keep any amount of out-of-order data, and tell the sender what arrived (SACK). At
+# 190 ms with 1% / 5% loss: 2.1 / 1.5 Mbit/s instead of 0.39 / 0.09, nothing lost
+# without loss. The copy costs about 36 us per packet.
+CONFIG_LWIP_L2_TO_L3_COPY=y
+CONFIG_LWIP_TCP_OOSEQ_MAX_PBUFS=0
+CONFIG_LWIP_TCP_SACK_OUT=y
