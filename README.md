@@ -41,23 +41,20 @@ server <host> [<port>]       save the default server, used when iperf3 has no -c
 config                       show the network, the hotspot and the saved server
 ```
 
-Wi-Fi setup works like the audio radio's:
+Wi-Fi comes from the [wifi_setup](https://github.com/gitarzysta/esp-wifi-setup)
+component and works like the audio radio's. The network is kept by the Wi-Fi
+driver in `nvs`, and the example's partition table puts `nvs` where the video
+boards' firmware has it (0x9000, 16 KB), so when it is flashed over one of
+them it joins the network that board knew. With no working network, when BOOT
+is held for 3 s, or on `setup`, the board opens the hotspot `iperf3-XXXXXX`.
+Its setup page picks the network and also asks for the default iperf3 server.
+The hotspot's DNS and web server are the only listening sockets, and they run
+only while the hotspot is open.
 
-- The network is kept by the Wi-Fi driver in the `nvs` partition. The example's
-  partition table puts `nvs` where the video boards' firmware has it (0x9000,
-  16 KB), so flashed over one of them it joins the network that board knew.
-- With no network saved, when the saved one is not joined within 30 s, when
-  BOOT is held for 3 s, or on `setup`, the board opens the open hotspot
-  `iperf3-XXXXXX`. On it, any address in a browser leads to the setup page:
-  it lists the networks around, joins the one picked while the hotspot stays
-  up, shows the board's new address or why it failed (a wrong password puts
-  the previous network back), and saves the default iperf3 server. The
-  hotspot, its DNS and its web server close 60 s after the board joined; they
-  are the only listening sockets, and only while the hotspot is open.
-- The default server is kept in NVS (namespace `iperf3`). Kconfig's
-  `EXAMPLE_WIFI_SSID`/`PASSWORD` and `EXAMPLE_IPERF3_SERVER`/`PORT` apply only
-  while nothing is saved. `EXAMPLE_AUTORUN` runs `;`-separated commands once
-  after the first IP address.
+The default server is kept in NVS (namespace `iperf3`). Kconfig's
+`EXAMPLE_WIFI_SSID`/`PASSWORD` and `EXAMPLE_IPERF3_SERVER`/`PORT` apply only
+while nothing is saved. `EXAMPLE_AUTORUN` runs `;`-separated commands once
+after the first IP address.
 
 The console is on USB-Serial-JTAG. `sdkconfig.defaults` raises the lwIP and
 Wi-Fi buffers for throughput (TCP window 65534, send buffer 32768: with 65534

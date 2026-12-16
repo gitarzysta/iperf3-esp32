@@ -8,8 +8,7 @@
 #include "nvs.h"
 #include "argtable3/argtable3.h"
 #include "settings.h"
-#include "setup.h"
-#include "wifi.h"
+#include "wifi_setup.h"
 
 #define NS "iperf3"
 
@@ -69,10 +68,10 @@ static int cmd_wifi(int argc, char **argv)
         printf("name up to 32 characters, password up to 63\n");
         return 1;
     }
-    wifi_join(ssid, pass);
+    wifi_setup_join(ssid, pass);
     char ip[16];
-    if (wifi_wait_ip(20000)) {
-        wifi_sta_ip(ip, sizeof(ip));
+    if (wifi_setup_wait_ip(20000)) {
+        wifi_setup_sta_ip(ip, sizeof(ip));
         printf("connected to %s, address %s\n", ssid, ip);
         return 0;
     }
@@ -82,8 +81,8 @@ static int cmd_wifi(int argc, char **argv)
 
 static int cmd_setup(int argc, char **argv)
 {
-    wifi_open_setup();
-    printf("hotspot %s open: join it and open any address in a browser\n", setup_ssid());
+    wifi_setup_open();
+    printf("hotspot %s open: join it and open any address in a browser\n", wifi_setup_hotspot_name());
     return 0;
 }
 
@@ -108,10 +107,10 @@ static int cmd_server(int argc, char **argv)
 static int cmd_config(int argc, char **argv)
 {
     char ssid[33], ip[16];
-    wifi_saved_ssid(ssid, sizeof(ssid));
-    wifi_sta_ip(ip, sizeof(ip));
+    wifi_setup_saved_ssid(ssid, sizeof(ssid));
+    wifi_setup_sta_ip(ip, sizeof(ip));
     printf("wifi:    %s%s%s\n", ssid[0] ? ssid : "(none saved)", ip[0] ? ", address " : ", not connected", ip);
-    printf("hotspot: %s\n", setup_active() ? setup_ssid() : "closed");
+    printf("hotspot: %s\n", wifi_setup_hotspot_active() ? wifi_setup_hotspot_name() : "closed");
     printf("server:  %s:%u\n", s_cfg.server[0] ? s_cfg.server : "(none)", s_cfg.port);
     return 0;
 }

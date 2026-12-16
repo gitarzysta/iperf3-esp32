@@ -4,3 +4,7 @@ dependencies:
     # the copy in this repository; another project would use the git source
     # shown in components/iperf3_client/README.md
     override_path: "../../../components/iperf3_client"
+  wifi_setup:
+    git: https://github.com/gitarzysta/esp-wifi-setup.git
+    path: components/wifi_setup
+    version: main

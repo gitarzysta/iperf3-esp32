@@ -1,7 +1,7 @@
 /*
  * The example's own settings, in the default NVS partition (namespace
  * "iperf3"): the iperf3 server used when the iperf3 command gets no -c.
- * Wi-Fi credentials are kept by the Wi-Fi driver, see wifi.h.
+ * Wi-Fi credentials are kept by the Wi-Fi driver (the wifi_setup component).
  *
  * SPDX-License-Identifier: MIT
  */

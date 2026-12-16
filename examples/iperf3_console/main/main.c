@@ -1,9 +1,11 @@
 /*
- * iperf3 console example: joins Wi-Fi (see wifi.h) and offers an `iperf3` command.
+ * iperf3 console example: joins Wi-Fi through the wifi_setup component and
+ * offers an `iperf3` command.
  *
  * SPDX-License-Identifier: MIT
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <inttypes.h>
 #include "freertos/FreeRTOS.h"
@@ -17,7 +19,7 @@
 #include "argtable3/argtable3.h"
 #include "iperf3_client.h"
 #include "settings.h"
-#include "wifi.h"
+#include "wifi_setup.h"
 
 static const char *TAG = "example";
 
@@ -204,6 +206,49 @@ static void autorun(void)
     free(cmds);
 }
 
+/* The setup page asks for the default server too. */
+static void server_get(char *out, size_t len, void *ctx)
+{
+    strlcpy(out, settings_get()->server, len);
+}
+
+static void server_set(const char *value, void *ctx)
+{
+    settings_set_server(value, settings_get()->port);
+}
+
+static void port_get(char *out, size_t len, void *ctx)
+{
+    snprintf(out, len, "%u", settings_get()->port);
+}
+
+static void port_set(const char *value, void *ctx)
+{
+    int port = atoi(value);
+    if (port > 0 && port < 65536) {
+        settings_set_server(settings_get()->server, port);
+    }
+}
+
+static void wifi_start(void)
+{
+    static const wifi_setup_field_t fields[] = {
+        { .key = "server", .label = "iperf3 server (used when iperf3 gets no -c)",
+          .placeholder = "iperf3.example", .max_len = 63, .get = server_get, .set = server_set },
+        { .key = "port", .label = "iperf3 server port", .placeholder = "5201", .max_len = 5,
+          .get = port_get, .set = port_set },
+    };
+    wifi_setup_config_t cfg = WIFI_SETUP_CONFIG_DEFAULT();
+    cfg.hotspot_prefix = "iperf3";
+    cfg.title = "iperf3 client setup";
+    cfg.fallback_ssid = CONFIG_EXAMPLE_WIFI_SSID;
+    cfg.fallback_password = CONFIG_EXAMPLE_WIFI_PASSWORD;
+    cfg.fields = fields;
+    cfg.n_fields = sizeof(fields) / sizeof(fields[0]);
+    ESP_ERROR_CHECK(wifi_setup_start(&cfg));
+    ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
+}
+
 void app_main(void)
 {
     esp_err_t err = nvs_flash_init();
@@ -236,7 +281,7 @@ void app_main(void)
     settings_register_cmds();
 
     if (strlen(CONFIG_EXAMPLE_AUTORUN)) {
-        while (!wifi_wait_ip(60000)) {
+        while (!wifi_setup_wait_ip(60000)) {
         }
         autorun();
     }
