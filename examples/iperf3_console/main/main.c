@@ -247,7 +247,7 @@ static void wifi_start(void)
           .get = port_get, .set = port_set },
     };
     wifi_setup_config_t cfg = WIFI_SETUP_CONFIG_DEFAULT();
-    cfg.hotspot_prefix = "iperf3";
+    cfg.hotspot_name = "iperf3";
     cfg.title = "iperf3 client setup";
     cfg.fallback_ssid = CONFIG_EXAMPLE_WIFI_SSID;
     cfg.fallback_password = CONFIG_EXAMPLE_WIFI_PASSWORD;
