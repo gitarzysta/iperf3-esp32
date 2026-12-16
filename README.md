@@ -14,58 +14,50 @@ UDP is not implemented.
 
 ## Component
 
-`components/iperf3_client`, API in `include/iperf3_client.h`:
+`components/iperf3_client` is an ESP-IDF component. To use it in another
+project, add to that project's `main/idf_component.yml`:
 
-```c
-iperf3_opts_t o = IPERF3_OPTS_DEFAULT();
-o.duration_s = 10;
-o.parallel = 4;
-o.reverse = true;
-iperf3_result_t r;
-if (iperf3_client_run("192.168.1.10", &o, &r) == ESP_OK) {
-    printf("board %.2f Mbit/s, server %.2f Mbit/s\n", r.local_bps / 1e6, r.remote_bps / 1e6);
-}
+```yaml
+dependencies:
+  iperf3_client:
+    git: https://github.com/gitarzysta/iperf3-esp32.git
+    path: components/iperf3_client
+    version: main        # or a tag or commit
 ```
 
-`iperf3_client_run()` blocks for the test. `interval_cb` in the options gets
-each interval report. `iperf3_client_stop()` ends a running test early, still
-with a results exchange.
-
-Each stream is a task (3 KB stack by default) doing blocking `send()`/`recv()`;
-all streams share one 16 KB buffer (`buf_size`, optionally in PSRAM). The
-caller's task runs the control connection.
-
-The CPU figures need `CONFIG_FREERTOS_USE_TRACE_FACILITY` and
-`CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS`; without them `cost.cpu_valid` is
-false. Core busy = 100 % minus that core's idle task share over the timed
-part of the test. RAM "peak use" = free heap before the test minus the lowest
-free heap during it, so it includes lwIP and Wi-Fi buffers the test caused.
-
-### Agreement with the server's numbers
-
-Board and server count different things, as with two stock iperf3 ends:
-
-- The sender counts bytes handed to its socket; the receiver counts bytes
-  read. Data still in the sender's socket buffer when the test ends is
-  counted by the sender only.
-- The Linux server reads TCP in whole blocks of `len` (128 KB by default), so
-  its receiver count moves in 128 KB steps per stream.
+and `REQUIRES iperf3_client` in the component that calls it. The API is in
+`include/iperf3_client.h`, and `components/iperf3_client/README.md` covers usage
+and what the client costs.
 
 ## Example: console app
 
-`examples/iperf3_console` joins Wi-Fi and offers:
+`examples/iperf3_console` joins Wi-Fi and offers these console commands:
 
 ```
 iperf3 [-c <host>] [-p <port>] [-t <s>] [-i <s>] [-P <n>] [-R] [-l <bytes>] [-b <bytes>] [--psram] [--core <0|1>]
-wifi <ssid> [<password>]     save Wi-Fi credentials (NVS) and reconnect
+wifi <ssid> [<password>]     save a Wi-Fi network and join it
+setup                        open the Wi-Fi setup hotspot
 server <host> [<port>]       save the default server, used when iperf3 has no -c
-config                       show the saved settings
+config                       show the network, the hotspot and the saved server
 ```
 
-Settings live in the default `nvs` partition (namespace `iperf3`); the
-Kconfig values (`EXAMPLE_WIFI_SSID`, `EXAMPLE_WIFI_PASSWORD`,
-`EXAMPLE_IPERF3_SERVER`, `EXAMPLE_IPERF3_PORT`) apply while nothing is saved.
-`EXAMPLE_AUTORUN` runs `;`-separated commands once after the first IP address.
+Wi-Fi setup works like the audio radio's:
+
+- The network is kept by the Wi-Fi driver in the `nvs` partition. The example's
+  partition table puts `nvs` where the video boards' firmware has it (0x9000,
+  16 KB), so flashed over one of them it joins the network that board knew.
+- With no network saved, when the saved one is not joined within 30 s, when
+  BOOT is held for 3 s, or on `setup`, the board opens the open hotspot
+  `iperf3-XXXXXX`. On it, any address in a browser leads to the setup page:
+  it lists the networks around, joins the one picked while the hotspot stays
+  up, shows the board's new address or why it failed (a wrong password puts
+  the previous network back), and saves the default iperf3 server. The
+  hotspot, its DNS and its web server close 60 s after the board joined; they
+  are the only listening sockets, and only while the hotspot is open.
+- The default server is kept in NVS (namespace `iperf3`). Kconfig's
+  `EXAMPLE_WIFI_SSID`/`PASSWORD` and `EXAMPLE_IPERF3_SERVER`/`PORT` apply only
+  while nothing is saved. `EXAMPLE_AUTORUN` runs `;`-separated commands once
+  after the first IP address.
 
 The console is on USB-Serial-JTAG. `sdkconfig.defaults` raises the lwIP and
 Wi-Fi buffers for throughput (TCP window 65534, send buffer 32768: with 65534

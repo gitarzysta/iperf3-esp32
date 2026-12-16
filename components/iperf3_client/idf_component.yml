@@ -1,5 +1,17 @@
-version: "0.1.0"
-description: iperf3 client (TCP, forward and reverse, parallel streams) for ESP-IDF
-license: MIT
+version: "0.2.0"
+description: "iperf3 client for ESP-IDF: TCP forward, reverse (-R) and parallel (-P) tests against a stock iperf3 server, with the client's CPU and RAM cost"
+url: "https://github.com/gitarzysta/iperf3-esp32"
+repository: "https://github.com/gitarzysta/iperf3-esp32.git"
+repository_info:
+  path: "components/iperf3_client"
+license: "MIT"
+tags:
+  - iperf3
+  - iperf
+  - network
+  - throughput
+  - wifi
 dependencies:
   idf: ">=5.0"
+examples:
+  - path: ../../examples/iperf3_console

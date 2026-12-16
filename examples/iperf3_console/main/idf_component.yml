@@ -1,0 +1,6 @@
+dependencies:
+  iperf3_client:
+    version: "*"
+    # the copy in this repository; another project would use the git source
+    # shown in components/iperf3_client/README.md
+    override_path: "../../../components/iperf3_client"

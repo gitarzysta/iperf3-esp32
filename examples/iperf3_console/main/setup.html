@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>iperf3 setup</title>
+<style>
+:root { --bg:#fff; --fg:#1b1b1b; --muted:#666; --line:#ddd; --accent:#0a66c2; --bad:#b3261e; --good:#1e7a34; }
+@media (prefers-color-scheme: dark) { :root { --bg:#151515; --fg:#eee; --muted:#9a9a9a; --line:#333; --accent:#6aa9ff; --bad:#ff8a80; --good:#7bd88f; } }
+body { background:var(--bg); color:var(--fg); font:16px/1.4 system-ui,sans-serif; margin:0; padding:16px; max-width:28rem; }
+h1 { font-size:1.3rem; margin:0 0 4px; }
+h2 { font-size:1rem; margin:20px 0 8px; }
+p.muted { color:var(--muted); margin:0 0 12px; font-size:.9rem; }
+ul { list-style:none; padding:0; margin:0 0 8px; border:1px solid var(--line); border-radius:8px; }
+li { padding:10px 12px; border-top:1px solid var(--line); cursor:pointer; display:flex; justify-content:space-between; }
+li:first-child { border-top:0; }
+li.sel { background:color-mix(in srgb, var(--accent) 15%, transparent); }
+label { display:block; margin:10px 0 4px; font-size:.9rem; color:var(--muted); }
+input { width:100%; box-sizing:border-box; padding:10px; font:inherit; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--fg); }
+button { margin-top:14px; padding:10px 16px; font:inherit; border:0; border-radius:8px; background:var(--accent); color:#fff; }
+button.link { background:none; color:var(--accent); padding:0; margin:0; }
+#status { margin-top:16px; font-weight:600; }
+#status.bad { color:var(--bad); } #status.good { color:var(--good); }
+</style>
+</head>
+<body>
+<h1>iperf3 client setup</h1>
+<p class="muted" id="saved"></p>
+
+<h2>Wi-Fi network</h2>
+<ul id="nets"><li>Looking for networks...</li></ul>
+<button class="link" id="rescan" type="button">Look again</button>
+<form id="f">
+  <label for="ssid">Network name</label>
+  <input id="ssid" name="ssid" maxlength="32" autocomplete="off">
+  <label for="password">Password (empty for an open network)</label>
+  <input id="password" name="password" type="password" maxlength="63">
+
+  <h2>iperf3 server</h2>
+  <label for="server">Name or address (used when iperf3 gets no -c)</label>
+  <input id="server" name="server" maxlength="63" placeholder="iperf3.example">
+  <label for="port">Port</label>
+  <input id="port" name="port" inputmode="numeric" placeholder="5201">
+  <button type="submit">Save and connect</button>
+</form>
+<div id="status"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+function bars(rssi) { return rssi >= -60 ? '▂▄▆█' : rssi >= -70 ? '▂▄▆' : rssi >= -80 ? '▂▄' : '▂'; }
+async function scan() {
+  $('nets').innerHTML = '<li>Looking for networks...</li>';
+  try {
+    const list = await (await fetch('/api/scan')).json();
+    $('nets').innerHTML = '';
+    if (!list.length) $('nets').innerHTML = '<li>No networks found</li>';
+    for (const n of list) {
+      const li = document.createElement('li');
+      li.textContent = n.ssid + (n.secure ? ' 🔒' : '');
+      const s = document.createElement('span'); s.textContent = bars(n.rssi); li.appendChild(s);
+      li.onclick = () => {
+        document.querySelectorAll('li').forEach(x => x.classList.remove('sel'));
+        li.classList.add('sel'); $('ssid').value = n.ssid; $('password').focus();
+      };
+      $('nets').appendChild(li);
+    }
+  } catch (e) { $('nets').innerHTML = '<li>Could not look for networks</li>'; }
+}
+let filled = false;
+async function poll() {
+  try {
+    const s = await (await fetch('/api/status')).json();
+    $('saved').textContent = s.saved ? ('Saved network: ' + s.saved + (s.ip ? ', address ' + s.ip : ', not connected')) : 'No network saved yet.';
+    if (!filled) { $('server').value = s.server; $('port').value = s.port; filled = true; }
+    const st = $('status');
+    st.textContent = s.status;
+    st.className = s.failed ? 'bad' : (s.status.startsWith('Connected') ? 'good' : '');
+  } catch (e) { /* the hotspot moves to the router's channel for a moment */ }
+}
+$('rescan').onclick = scan;
+$('f').onsubmit = async ev => {
+  ev.preventDefault();
+  $('status').className = ''; $('status').textContent = 'Saving...';
+  await fetch('/api/join', { method: 'POST', body: new URLSearchParams(new FormData($('f'))) });
+  poll();
+};
+scan(); poll(); setInterval(poll, 1500);
+</script>
+</body>
+</html>

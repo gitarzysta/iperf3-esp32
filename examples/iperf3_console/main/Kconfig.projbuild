@@ -1,12 +1,12 @@
 menu "iperf3 example"
 
     config EXAMPLE_WIFI_SSID
-        string "Wi-Fi SSID (until one is saved with the wifi command)"
-        default "esp32sim"
+        string "Wi-Fi SSID, used only while no network is saved"
+        default ""
 
     config EXAMPLE_WIFI_PASSWORD
-        string "Wi-Fi password (until one is saved with the wifi command)"
-        default "esp32sim-pass"
+        string "Wi-Fi password for that SSID"
+        default ""
 
     config EXAMPLE_IPERF3_SERVER
         string "Default iperf3 server"

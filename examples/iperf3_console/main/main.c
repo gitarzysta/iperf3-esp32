@@ -1,5 +1,5 @@
 /*
- * iperf3 console example: joins Wi-Fi and offers an `iperf3` command.
+ * iperf3 console example: joins Wi-Fi (see wifi.h) and offers an `iperf3` command.
  *
  * SPDX-License-Identifier: MIT
  */
@@ -7,7 +7,6 @@
 #include <string.h>
 #include <inttypes.h>
 #include "freertos/FreeRTOS.h"
-#include "freertos/event_groups.h"
 #include "esp_console.h"
 #include "esp_event.h"
 #include "esp_log.h"
@@ -18,61 +17,9 @@
 #include "argtable3/argtable3.h"
 #include "iperf3_client.h"
 #include "settings.h"
+#include "wifi.h"
 
 static const char *TAG = "example";
-static EventGroupHandle_t s_wifi_events;
-static settings_t s_cfg;
-#define GOT_IP BIT0
-
-static void on_wifi(void *arg, esp_event_base_t base, int32_t id, void *data)
-{
-    if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
-        esp_wifi_connect();
-    } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
-        xEventGroupClearBits(s_wifi_events, GOT_IP);
-        esp_wifi_connect();
-    } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
-        ip_event_got_ip_t *e = data;
-        ESP_LOGI(TAG, "got ip " IPSTR, IP2STR(&e->ip_info.ip));
-        xEventGroupSetBits(s_wifi_events, GOT_IP);
-    }
-}
-
-static void wifi_apply(const settings_t *cfg)
-{
-    wifi_config_t wc = { 0 };
-    strlcpy((char *)wc.sta.ssid, cfg->ssid, sizeof(wc.sta.ssid));
-    strlcpy((char *)wc.sta.password, cfg->password, sizeof(wc.sta.password));
-    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wc));
-}
-
-static void wifi_reconnect(const settings_t *cfg)
-{
-    xEventGroupClearBits(s_wifi_events, GOT_IP);
-    esp_wifi_disconnect();      /* the disconnect event connects again */
-    wifi_apply(cfg);
-    if (xEventGroupWaitBits(s_wifi_events, GOT_IP, pdFALSE, pdTRUE, pdMS_TO_TICKS(15000)) & GOT_IP) {
-        printf("connected\n");
-    } else {
-        printf("not connected yet, still trying\n");
-    }
-}
-
-static void wifi_start(void)
-{
-    s_wifi_events = xEventGroupCreate();
-    ESP_ERROR_CHECK(esp_netif_init());
-    ESP_ERROR_CHECK(esp_event_loop_create_default());
-    esp_netif_create_default_wifi_sta();
-    wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
-    ESP_ERROR_CHECK(esp_wifi_init(&cfg));
-    ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_wifi, NULL));
-    ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_wifi, NULL));
-    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
-    wifi_apply(&s_cfg);
-    ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
-    ESP_ERROR_CHECK(esp_wifi_start());
-}
 
 /* Rates the way iperf3 prints them: decimal units, bits per second. */
 static void fmt_rate(char *out, size_t n, double bps)
@@ -179,12 +126,13 @@ static int cmd_iperf3(int argc, char **argv)
         return 1;
     }
     iperf3_opts_t o = IPERF3_OPTS_DEFAULT();
-    const char *host = s_args.host->count ? s_args.host->sval[0] : s_cfg.server;
+    const settings_t *cfg = settings_get();
+    const char *host = s_args.host->count ? s_args.host->sval[0] : cfg->server;
     if (!host[0]) {
         printf("no server: give -c <host> or save one with the server command\n");
         return 1;
     }
-    o.port = s_args.port->count ? s_args.port->ival[0] : (s_args.host->count ? 0 : s_cfg.port);
+    o.port = s_args.port->count ? s_args.port->ival[0] : (s_args.host->count ? 0 : cfg->port);
     o.duration_s = s_args.time->count ? s_args.time->ival[0] : 10;
     o.interval_ms = s_args.interval->count ? (uint32_t)(s_args.interval->dval[0] * 1000) : 1000;
     o.parallel = s_args.parallel->count ? s_args.parallel->ival[0] : 1;
@@ -269,7 +217,7 @@ void app_main(void)
     esp_efuse_mac_get_default(mac);
     ESP_LOGI(TAG, "chip MAC " MACSTR, MAC2STR(mac));
 
-    settings_load(&s_cfg);
+    settings_load();
     wifi_start();
 
     esp_console_repl_t *repl = NULL;
@@ -285,10 +233,11 @@ void app_main(void)
 #endif
     esp_console_register_help_command();
     register_cmd();
-    settings_register_cmds(&s_cfg, wifi_reconnect);
+    settings_register_cmds();
 
     if (strlen(CONFIG_EXAMPLE_AUTORUN)) {
-        xEventGroupWaitBits(s_wifi_events, GOT_IP, pdFALSE, pdTRUE, portMAX_DELAY);
+        while (!wifi_wait_ip(60000)) {
+        }
         autorun();
     }
     ESP_ERROR_CHECK(esp_console_start_repl(repl));
